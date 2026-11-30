@@ -1,5 +1,5 @@
-import { PluginSettingTab, type SettingDefinitionItem } from 'obsidian';
-import { sponsorsSettingItems } from './license/github-obsidian';
+import { PluginSettingTab, type SettingDefinitionItem, type Setting } from 'obsidian';
+import { sponsorsSettingItems, proNoticeKind, renderProValueCard } from './license/github-obsidian';
 import { PRO_UI, isPro } from './pro';
 import type PocketNoteQuizPlugin from './main';
 import { helloSettingItems } from './hello/settings';
@@ -27,7 +27,7 @@ export class PocketNoteQuizSettingTab extends PluginSettingTab {
 	productSettingDefinitions(): SettingDefinitionItem[] {
 		return [
 			{ name: 'Question marker', desc: 'A question line contains this text. A blank value uses ?.', control: { type: 'text', key: 'marker', defaultValue: '?' } },
-			...(this.plugin.pro ? sponsorsSettingItems(this.plugin.pro, PRO_UI) : []),
+			{ name: 'Pro catalog value', visible: () => !this.plugin.pro || proNoticeKind(this.plugin.pro) === 'pitch', render: (setting: Setting) => { setting.settingEl.empty(); renderProValueCard(setting.settingEl, { pluginId: 'pocket-note-quiz', surface: 'settings', detail: PRO_UI.proSummary }); } }, ...(this.plugin.pro ? sponsorsSettingItems(this.plugin.pro, PRO_UI) : []),
 			{ name: 'Named question-marker presets (Pro)', desc: 'Save the current marker with a name. Select a saved name to use its marker.', render: (setting) => {
 				let name = '';
 				setting.addText((t) => t.setPlaceholder('Preset name').onChange((v) => { name = v; }));
