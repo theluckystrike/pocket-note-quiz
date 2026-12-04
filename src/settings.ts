@@ -27,7 +27,24 @@ export class PocketNoteQuizSettingTab extends PluginSettingTab {
 	productSettingDefinitions(): SettingDefinitionItem[] {
 		return [
 			{ name: 'Question marker', desc: 'A question line contains this text. A blank value uses ?.', control: { type: 'text', key: 'marker', defaultValue: '?' } },
-			{ name: 'Pro catalog value', visible: () => !this.plugin.pro || proNoticeKind(this.plugin.pro) === 'pitch', render: (setting: Setting) => { setting.settingEl.empty(); renderProValueCard(setting.settingEl, { pluginId: 'pocket-note-quiz', surface: 'settings', detail: PRO_UI.proSummary }); } }, ...(this.plugin.pro ? sponsorsSettingItems(this.plugin.pro, PRO_UI) : []),
+			{
+				name: 'Pro catalog value',
+				visible: () => !this.plugin.pro || proNoticeKind(this.plugin.pro) === 'pitch',
+				render: (setting: Setting) => {
+					setting.settingEl.empty();
+					renderProValueCard(setting.settingEl, {
+						pluginId: 'pocket-note-quiz',
+						surface: 'settings',
+						detail: PRO_UI.proSummary,
+						proFeatures: [
+							'Run quizzes across an entire vault folder instead of a single note',
+							'Save dated score reports in your vault after finishing a quiz',
+							'Store and switch between named question-marker presets in settings',
+						],
+					});
+				},
+			},
+			...(this.plugin.pro ? sponsorsSettingItems(this.plugin.pro, PRO_UI) : []),
 			{ name: 'Named question-marker presets (Pro)', desc: 'Save the current marker with a name. Select a saved name to use its marker.', render: (setting) => {
 				let name = '';
 				setting.addText((t) => t.setPlaceholder('Preset name').onChange((v) => { name = v; }));
