@@ -16,7 +16,7 @@ export class QuizModal extends Modal {
 		this.modalEl.addClass('pocket-note-quiz'); this.setTitle(this.plugin.manifest.name); this.startScreen();
 	}
 	onClose(): void {
-		this.active = false; this.renderOwner.unload(); this.contentEl.empty();
+		this.active = false; this.busy = false; this.revealed = false; this.renderOwner.unload(); this.contentEl.empty();
 		if (this.plugin.quiz === this) this.plugin.quiz = null;
 	}
 	private reset(): void { this.renderOwner.unload(); this.renderOwner = new Component(); this.renderOwner.load(); this.contentEl.empty(); }
@@ -40,7 +40,7 @@ export class QuizModal extends Modal {
 			await this.plugin.clear(this.paths, this.marker);
 			this.source = this.source.map((c) => ({ ...c, mark: null })); if (this.active) this.startScreen();
 		});
-		let folder = this.paths[0]?.split('/').slice(0, -1).join('/') ?? '';
+		let folder = this.paths[0]?.replace(/\\/g, '/').split('/').slice(0, -1).join('/') ?? '';
 		new Setting(this.contentEl).setName('Folder quiz (pro)').setDesc('Include Markdown notes in this folder and its subfolders. Empty means the vault root.')
 			.addText((t) => t.setValue(folder).setPlaceholder('Folder path').onChange((v) => { folder = v; }))
 			.addButton((b) => b.setButtonText('Load folder').onClick(() => this.plugin.run(() => this.plugin.startFolder(folder))));

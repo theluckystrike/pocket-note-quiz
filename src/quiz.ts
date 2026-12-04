@@ -20,6 +20,7 @@ function splitBlockId(line: string): [string, string] {
 }
 /** The original writes these emoji at the end with no separator. */
 export function stripMark(line: string): string {
+	if (typeof line !== 'string') return '';
 	const [body, id] = splitBlockId(line.replace(MARK_END, ''));
 	return body.replace(MARK_END, '') + id;
 }
@@ -36,12 +37,13 @@ function parts(text: string): string[] { return text.split(/(\r\n|\n|\r)/); }
 
 /** Answers continue to a blank line. Question markers inside answers are text. */
 export function parseQuestions(text: string, marker = '?', path = ''): Card[] {
-	if (!marker.trim()) return [];
+	if (typeof text !== 'string' || typeof marker !== 'string' || !marker.trim()) return [];
 	const lines = parts(text).filter((_, i) => i % 2 === 0);
 	const excluded = new Set<number>();
 	let fence = '';
 	let fenceSize = 0;
-	let frontmatter = lines[0] === '---' && lines.slice(1).some((l) => l === '---' || l === '...');
+	const firstLine = (lines[0] ?? '').replace(/^\uFEFF/, '');
+	let frontmatter = firstLine === '---' && lines.slice(1).some((l) => l === '---' || l === '...');
 	for (let i = 0; i < lines.length; i++) {
 		const raw = lines[i]!;
 		if (frontmatter) {
@@ -75,18 +77,21 @@ export function answerText(answer: string): string { return answer || '(no answe
 
 /** Compare the current parser position and question, then change only that line. */
 export function applyMarks(text: string, responses: Response[], marker = '?'): { text: string; applied: number; skipped: number } {
+	if (typeof text !== 'string') return { text: '', applied: 0, skipped: Array.isArray(responses) ? responses.length : 0 };
+	if (!Array.isArray(responses) || responses.length === 0) return { text, applied: 0, skipped: 0 };
 	const p = parts(text);
 	const current = new Map(parseQuestions(text, marker).map((c) => [c.line, c]));
 	let applied = 0;
 	let skipped = 0;
 	for (const c of responses) {
-		if (current.get(c.line)?.question !== c.question) { skipped++; continue; }
+		if (!Number.isInteger(c.line) || c.line < 0 || current.get(c.line)?.question !== c.question) { skipped++; continue; }
 		p[c.line * 2] = withMark(c.question, c.result);
 		applied++;
 	}
 	return { text: p.join(''), applied, skipped };
 }
 export function clearMarks(text: string, marker = '?'): string {
+	if (typeof text !== 'string') return '';
 	const p = parts(text);
 	for (const c of parseQuestions(text, marker)) p[c.line * 2] = c.question;
 	return p.join('');
@@ -96,7 +101,11 @@ export function score(responses: Response[]): { correct: number; wrong: number; 
 	return { correct, wrong: responses.length - correct, total: responses.length };
 }
 export function inFolder(path: string, folder: string): boolean {
-	return !folder || path.startsWith(folder + '/');
+	if (typeof path !== 'string') return false;
+	const cleanFolder = typeof folder === 'string' ? folder.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '') : '';
+	if (!cleanFolder) return true;
+	const cleanPath = path.replace(/\\/g, '/').replace(/^\/+/, '');
+	return cleanPath.startsWith(cleanFolder + '/');
 }
 export function scoreReport(responses: Response[], date: string): string {
 	const s = score(responses);

@@ -31,10 +31,18 @@ export default class PocketNoteQuizPlugin extends Plugin {
 			this.registerInterval(window.setInterval(() => void pro.refresh(), 6 * 60 * 60 * 1000));
 		});
 	}
-	onunload(): void { this.stopped = true; this.quiz?.close(); resetPro(); }
+	onunload(): void {
+		this.stopped = true;
+		this.quiz?.close();
+		this.quiz = null;
+		this.settingTab = null;
+		this.pro = null;
+		resetPro();
+	}
 	async loadSettings(): Promise<void> { this.settings = normalizeSettings(await this.loadData() as Partial<PocketNoteQuizSettings> | null); }
 	async saveSettings(): Promise<void> { await this.saveData(this.settings); }
 	async run(action: () => Promise<unknown>): Promise<void> {
+		if (this.stopped) return;
 		try { await action(); } catch (e) { new Notice(`Quiz action failed: ${e instanceof Error ? e.message : String(e)}`); }
 	}
 	needsPro(): boolean {
@@ -45,6 +53,7 @@ export default class PocketNoteQuizPlugin extends Plugin {
 		const file = this.app.workspace.getActiveFile();
 		if (!file || file.extension !== 'md') { new Notice('Open a Markdown note to start a quiz.'); return; }
 		const cards = parseQuestions(await this.app.vault.read(file), this.settings.marker, file.path);
+		if (this.stopped) return;
 		this.openQuiz(cards, [file.path], file.path);
 	}
 	openQuiz(cards: Card[], paths: string[], title: string): void {
@@ -59,13 +68,17 @@ export default class PocketNoteQuizPlugin extends Plugin {
 		if (folder && folder !== '/' && !this.app.vault.getFolderByPath(folder)) { new Notice('Folder not found.'); return; }
 		const selected = this.app.vault.getMarkdownFiles().filter((f) => inFolder(f.path, folder === '/' ? '' : folder)).sort((a, b) => a.path.localeCompare(b.path));
 		const cards: Card[] = [];
-		for (const file of selected) cards.push(...parseQuestions(await this.app.vault.read(file), this.settings.marker, file.path));
-		if (this.needsPro()) return;
+		for (const file of selected) {
+			if (this.stopped) return;
+			cards.push(...parseQuestions(await this.app.vault.read(file), this.settings.marker, file.path));
+		}
+		if (this.stopped || this.needsPro()) return;
 		this.openQuiz(cards, selected.map((f) => f.path), folder || 'Vault root');
 	}
 	async apply(responses: Response[], marker: string): Promise<{ applied: number; skipped: number }> {
 		let applied = 0; let skipped = 0;
 		for (const path of new Set(responses.map((c) => c.path))) {
+			if (this.stopped) break;
 			const group = responses.filter((c) => c.path === path);
 			const file = this.app.vault.getFileByPath(path);
 			if (!file) { skipped += group.length; continue; }
@@ -74,15 +87,16 @@ export default class PocketNoteQuizPlugin extends Plugin {
 				applied += result.applied; skipped += result.skipped; return result.text;
 			});
 		}
-		new Notice(`Applied ${applied} marks; ${skipped} skipped card${skipped === 1 ? '' : 's'}.`);
+		if (!this.stopped) new Notice(`Applied ${applied} marks; ${skipped} skipped card${skipped === 1 ? '' : 's'}.`);
 		return { applied, skipped };
 	}
 	async clear(paths: string[], marker: string): Promise<void> {
 		for (const path of paths) {
+			if (this.stopped) break;
 			const file = this.app.vault.getFileByPath(path);
 			if (file) await this.app.vault.process(file, (text) => clearMarks(text, marker));
 		}
-		new Notice('Cleared marks from question lines.');
+		if (!this.stopped) new Notice('Cleared marks from question lines.');
 	}
 	async saveReport(responses: Response[]): Promise<string | null> {
 		if (this.needsPro()) return null;
